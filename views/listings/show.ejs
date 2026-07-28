@@ -1,4 +1,5 @@
 <% layout("/layouts/boilerplate") %>
+
 <div class="row mt-3">
     <div class="col-8 offset-3">
     <h3><%= listing.title %></h3>
@@ -79,37 +80,54 @@
 </div>
  <% } %>
 </div>
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+<!-- 1. Leaflet CSS & JS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
+<!-- 2. Map Container -->
 <div class="col-8 offset-3 mb-3">
   <h3>Where you'll be</h3>
   <div id="map" style="height: 400px; width: 100%;"></div>
 </div>
+
+<!-- 1. Leaflet CSS & JS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<!-- 2. Map Container -->
+<div class="col-8 offset-3 mb-3">
+  <div id="map" style="height: 400px; width: 100%; border-radius: 10px;"></div>
+</div>
+
+<!-- 3. Bulletproof Map Logic -->
 <script>
-    
-  let rawCoords = "<%- JSON.stringify(listing.geometry && listing.geometry.coordinates ? listing.geometry.coordinates : [72.8197, 19.3919]) %>";
+  // Safely grab coordinates from database
+  let rawCoordinates = "<%- JSON.stringify(listing.geometry && listing.geometry.coordinates ? listing.geometry.coordinates : [72.8197, 19.3919]) %>";
+  
+  // Ensure coordinates is always handled as an array of numbers
+  let coordinates = Array.isArray(rawCoordinates) ? rawCoordinates : JSON.parse(rawCoordinates);
+  
+  let lng = Number(coordinates[0]);
+  let lat = Number(coordinates[1]);
+  let listingLocation = "<%= listing.location %>";
 
-  let lng = Number(rawCoords[0]) || 72.8197;
-  let lat = Number(rawCoords[1]) || 19.3919;
-
-  console.log("Parsed Lat/Lng:", lat, lng);
-
-  let map = L.map('map').setView([lat, lng], 13);
+  // Initialize Map
+  let map = L.map('map').setView([lat, lng], 10);
 
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
     attribution: '&copy; OpenStreetMap contributors'
   }).addTo(map);
 
-  L.marker([lat, lng]).addTo(map)
-    .bindPopup("<b>Exact Location</b>")
-    .openPopup();
+  // Marker & Hover Popup
+  let popupContent = `<b>${listingLocation}</b><br>Exact location provided after booking`;
+  let marker = L.marker([lat, lng]).addTo(map).bindPopup(popupContent);
 
-  setTimeout(() => {
-    map.invalidateSize();
-  }, 200);
+  marker.on('mouseover', function () { this.openPopup(); });
+  marker.on('mouseout', function () { this.closePopup(); });
+
+  setTimeout(() => { map.invalidateSize(); }, 250);
 </script>
+
 </div>
-
-

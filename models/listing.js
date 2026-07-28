@@ -26,16 +26,16 @@ const listingSchema = new Schema({
     ref: "User",
   },
   geometry: {
-    type: {
-      type: String,
-      enum: ['Point'],
-      required: true
-    },
-    coordinates: {
-      type: [Number],
-      required: true
+        type: {
+            type: String,
+            enum: ['Point'], 
+            required: true
+        },
+        coordinates: {
+            type: [Number],
+            required: true
+        }
     }
-  }
 });
 
 // Middleware to clean up reviews on deletion

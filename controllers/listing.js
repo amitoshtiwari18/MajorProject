@@ -22,36 +22,48 @@ module.exports.showListing = async(req, res) => {
 };
 
 module.exports.createListing = async (req, res, next) => {
-    // 1. Fetch coordinates from OpenStreetMap (No token needed!)
-    const query = encodeURIComponent(req.body.listing.location);
-    const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${query}`, {
-        headers: {
-            'User-Agent': 'WanderlustApp/1.0' 
-        }
-    });
-    const geoData = await response.json();
+    let locationQuery = req.body.listing.location;
     
-    if (!geoData || geoData.length === 0) {
-        req.flash("error", "Location not found. Please try a different search.");
-        return res.redirect("/listings/new");
+    // Default backup just in case
+    let geometry = { type: 'Point', coordinates: [75.7873, 26.9124] }; 
+
+    try {
+        // Fetch dynamic coordinates based on user input
+        const geocodeUrl = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(locationQuery)}&format=json&limit=1`;
+        const response = await fetch(geocodeUrl, {
+            headers: { 'User-Agent': 'Wanderlust_App/1.0' }
+        });
+
+        if (response.ok) {
+            const geocodeData = await response.json();
+            if (geocodeData && geocodeData.length > 0) {
+                // If API finds the location, overwrite the backup with real coordinates!
+                geometry.coordinates = [
+                    parseFloat(geocodeData[0].lon),
+                    parseFloat(geocodeData[0].lat)
+                ];
+            }
+        }
+    } catch (err) {
+        console.log("Geocoding Error: ", err.message);
     }
 
-    let url = req.file.path;
-    let filename = req.file.filename;
-    
+    // Save logic
     const newListing = new Listing(req.body.listing);
+    newListing.geometry = geometry;
     newListing.owner = req.user._id;
-    newListing.image = { url, filename };
-    
-    // 2. Save the geometry coordinates 
-    newListing.geometry = {
-        type: 'Point',
-        coordinates: [parseFloat(geoData[0].lon), parseFloat(geoData[0].lat)]
-    };
 
-    let savedListing = await newListing.save();
-    console.log(savedListing);
-    
+    if (typeof req.file !== "undefined") {
+        newListing.image = { url: req.file.path, filename: req.file.filename };
+    } else {
+        newListing.image = {
+            url: "https://images.unsplash.com/photo-1625505826533-5c80aca7d157?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+            filename: "default_image"
+        };
+    }
+
+    await newListing.save();
+
     req.flash("success", "New Listing Created!");
     res.redirect("/listings");
 };
